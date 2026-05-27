@@ -32,20 +32,24 @@ public class PlayerAuthService {
         this.jwtTokenStoreService = jwtTokenStoreService;
     }
 
-    //注册账号的校验邮箱
-    public void sendRegisterVerificationCode(String email) {
+    //验证账号是否已注册
+    public void sendRegisterVerificationCode(String email, String clientIp) {
+
+        emailVerificationService.checkRateLimits(email, clientIp);
+
         if (playerRepository.existsByEmail(email)) {
             throw new BusinessException("邮箱已被注册");
         }
-        emailVerificationService.sendCode(email);
+        emailVerificationService.sendCode(email, clientIp);
     }
 
     //创建完账号后的的校验邮箱
-    public void sendVerificationCode(String email) {
+    public void sendVerificationCode(String email,String clientIp) {
+        emailVerificationService.checkRateLimits(email, clientIp);
         if (!playerRepository.existsByEmail(email)) {
             throw new BusinessException("账号不存在");
         }
-        emailVerificationService.sendCode(email);
+        emailVerificationService.sendCode(email,clientIp);
     }
 
     // 开启事务，确保数据库操作的原子性（要么全成功，要么全回滚）

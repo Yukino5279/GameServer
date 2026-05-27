@@ -7,6 +7,8 @@ import com.sbeam.gameserver.pojo.DTO.response.PlayerResponseDTO;
 import com.sbeam.gameserver.service.PlayerAuthService;
 import com.sbeam.gameserver.pojo.DTO.response.PlayerLoginResponseDTO;
 
+import com.sbeam.gameserver.utils.RequestUtils;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,8 +33,9 @@ public class PlayerAuthController {
     }
 
     @PostMapping("/register/verification-code")
-    public MessageResponseDTO sendRegisterVerificationCode(@Valid @RequestBody EmailVerificationCodeRequest request) {
-        playerAuthService.sendRegisterVerificationCode(request.getEmail());
+    public MessageResponseDTO sendRegisterVerificationCode(@Valid @RequestBody EmailVerificationCodeRequest codeRequest, HttpServletRequest request) {
+        String clientIp = RequestUtils.getClientIp(request);
+        playerAuthService.sendRegisterVerificationCode(codeRequest.getEmail(), clientIp);
         return new MessageResponseDTO("验证码发送成功");
     }
 
@@ -82,8 +85,9 @@ public class PlayerAuthController {
     }
 
     @PostMapping("/verification-code")
-    public MessageResponseDTO sendVerificationCode(@Valid @RequestBody EmailVerificationCodeRequest request) {
-        playerAuthService.sendVerificationCode(request.getEmail());
+    public MessageResponseDTO sendVerificationCode(@Valid @RequestBody EmailVerificationCodeRequest codeRequest, HttpServletRequest request) {
+        String clientIp = RequestUtils.getClientIp(request);
+        playerAuthService.sendVerificationCode(codeRequest.getEmail(),clientIp);
         return new MessageResponseDTO("验证码发送成功");
     }
 
@@ -92,4 +96,6 @@ public class PlayerAuthController {
         playerAuthService.updatePassword(request);
         return new MessageResponseDTO("密码修改成功");
     }
+
+
 }

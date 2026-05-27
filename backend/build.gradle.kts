@@ -1,4 +1,3 @@
-import com.google.protobuf.gradle.id
 
 plugins {
     java
@@ -72,24 +71,23 @@ dependencyManagement {
 
 protobuf {
     protoc {
-        artifact = "com.google.protobuf:protoc"
+        artifact = "com.google.protobuf:protoc:4.31.1"
     }
+
     plugins {
-        id("grpc") {
-            artifact = "io.grpc:protoc-gen-grpc-java"
+        create("grpc") {
+            artifact = "io.grpc:protoc-gen-grpc-java:1.75.0"
         }
     }
+
     generateProtoTasks {
-        all().forEach {
-            it.plugins {
-                id("grpc") {
-                    option("@generated=omit")
-                }
+        all().forEach { task ->
+            task.plugins {
+                create("grpc")
             }
         }
     }
 }
-
 tasks.withType<Test> {
     useJUnitPlatform()
 }
