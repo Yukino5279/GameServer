@@ -1,11 +1,8 @@
 package com.sbeam.gameserver.controller;
 
 import com.sbeam.gameserver.pojo.DTO.request.*;
-import com.sbeam.gameserver.pojo.DTO.response.AuthResponseDTO;
-import com.sbeam.gameserver.pojo.DTO.response.MessageResponseDTO;
-import com.sbeam.gameserver.pojo.DTO.response.PlayerResponseDTO;
+import com.sbeam.gameserver.pojo.DTO.response.*;
 import com.sbeam.gameserver.service.PlayerAuthService;
-import com.sbeam.gameserver.pojo.DTO.response.PlayerLoginResponseDTO;
 
 import com.sbeam.gameserver.utils.RequestUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -95,6 +92,31 @@ public class PlayerAuthController {
     public MessageResponseDTO updatePassword(@Valid @RequestBody PlayerPasswordUpdateRequest request) {
         playerAuthService.updatePassword(request);
         return new MessageResponseDTO("密码修改成功");
+    }
+
+    @PostMapping("/qrcode-login")
+    public QrLoginCreateResponseDTO createQrLoginSession() {
+        return playerAuthService.createQrLoginSession();
+    }
+
+    @PostMapping("/qrcode-login/confirm")
+    public MessageResponseDTO confirmQrLogin(Authentication authentication,
+                                             @Valid @RequestBody QrLoginConfirmRequest request) {
+        playerAuthService.confirmQrLogin(request.getQrToken(), authentication.getName());
+        return new MessageResponseDTO("QR login confirmed successfully");
+    }
+
+    //用户已扫描，未确认
+    @PostMapping("/qrcode-login/scan")
+    //authentication就是带有token的数据
+    public MessageResponseDTO scanQrLogin(Authentication authentication,@Valid @RequestBody QrLoginScanRequest request) {
+        playerAuthService.scanQrLogin(request.getQrToken(), authentication.getName());
+        return new MessageResponseDTO("QR login Scan successfully");
+    }
+
+    @PostMapping("/qrcode-login/poll")
+    public QrLoginPollResponseDTO pollQrLogin(@Valid @RequestBody QrLoginPollRequest request) {
+        return playerAuthService.pollQrLogin(request.getQrToken());
     }
 
 

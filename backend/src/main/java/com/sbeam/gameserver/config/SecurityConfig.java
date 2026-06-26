@@ -31,11 +31,16 @@ public class SecurityConfig {
                                 "/api/players/register/verification-code",
                                 "/api/players/verification-code",
                                 "/api/players/refresh-token",
+                                "/api/players/qrcode-login",
+                                "/api/players/qrcode-login/poll",
                                 // --- Swagger/OpenAPI 专属放行路径 ---
                                 "/v3/api-docs/**",         // 接口文档的 JSON 数据
                                 "/swagger-ui/**",          // Swagger UI 的静态资源 (JS/CSS)
                                 "/swagger-ui.html",        // Swagger UI 的入口 HTML
                                 "/webjars/**"              // Swagger 依赖的一些网页资源
+
+
+
                         ).permitAll()
                         //除开白名单所有接口必须经过authenticated()验证
                         .anyRequest().authenticated()

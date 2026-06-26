@@ -4,6 +4,8 @@ import com.sbeam.gameserver.entity.Player;
 import com.sbeam.gameserver.exception.BusinessException;
 import com.sbeam.gameserver.pojo.DTO.request.*;
 import com.sbeam.gameserver.pojo.DTO.response.PlayerResponseDTO;
+import com.sbeam.gameserver.pojo.DTO.response.QrLoginCreateResponseDTO;
+import com.sbeam.gameserver.pojo.DTO.response.QrLoginPollResponseDTO;
 import com.sbeam.gameserver.repository.PlayerRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,17 +21,20 @@ public class PlayerAuthService {
     private final EmailVerificationService emailVerificationService;
     private final JwtService jwtService;
     private final JwtTokenStoreService jwtTokenStoreService;
+    private final QrLoginSessionService qrLoginSessionService;
 
     public PlayerAuthService(PlayerRepository playerRepository,
                              PasswordEncoder passwordEncoder,
                              EmailVerificationService emailVerificationService,
                              JwtService jwtService,
-                             JwtTokenStoreService jwtTokenStoreService) {
+                             JwtTokenStoreService jwtTokenStoreService,
+                             QrLoginSessionService qrLoginSessionService) {
         this.playerRepository = playerRepository;
         this.passwordEncoder = passwordEncoder;
         this.emailVerificationService = emailVerificationService;
         this.jwtService = jwtService;
         this.jwtTokenStoreService = jwtTokenStoreService;
+        this.qrLoginSessionService = qrLoginSessionService;
     }
 
     //验证账号是否已注册
@@ -162,7 +167,7 @@ public class PlayerAuthService {
         playerRepository.save(player);
         jwtTokenStoreService.deleteAllTokens(player.getEmail());
     }
-
+    //发行令牌
     private PlayerLoginResponseDTO issueTokenPair(Player player) {
         //生成
         String accessToken = jwtService.generateAccessToken(player.getEmail());
@@ -177,4 +182,69 @@ public class PlayerAuthService {
         PlayerResponseDTO playerResponseDTO = new PlayerResponseDTO(player.getId(), player.getEmail(), player.getNickname());
         return new PlayerLoginResponseDTO(playerResponseDTO, accessToken, accessExpireAt, refreshToken, refreshExpireAt);
     }
+
+    //二维码流程：创建二维码，查询二维码是否存在并获取当前状态，用户扫码后更新二维码状态，核对token，登录成功，生成用户会话
+
+    //默认只传递状态，方便后续验证状态
+    private QrLoginPollResponseDTO emptyQrLoginPollResponse(String status) {
+        return new QrLoginPollResponseDTO(status, null, null, null, null, null);
+    }
+
+    //创建二维码
+    public QrLoginCreateResponseDTO createQrLoginSession() {
+        return qrLoginSessionService.createSession();
+    }
+
+    //轮询状态
+    @Transactional
+    public QrLoginPollResponseDTO pollQrLogin(String qrToken) {
+        QrLoginSessionService.QrLoginSessionState state = qrLoginSessionService.getSessionState(qrToken);
+
+        if (QrLoginSessionService.STATUS_PENDING.equals(state.status())) {
+            return emptyQrLoginPollResponse(QrLoginSessionService.STATUS_PENDING);
+        }
+
+        if (QrLoginSessionService.STATUS_SCAN.equals(state.status())) {
+            return emptyQrLoginPollResponse(QrLoginSessionService.STATUS_SCAN);
+        }
+
+        if (QrLoginSessionService.STATUS_EXPIRED.equals(state.status())) {
+            return emptyQrLoginPollResponse(QrLoginSessionService.STATUS_EXPIRED);
+        }
+
+        //如果不是PENDING，SCAN，EXPIRED状态，就代表手机扫描完毕且已确认，进入下一步
+        Player player = playerRepository.findByEmail(state.email())
+                .orElseThrow(() -> new BusinessException("Player not found"));
+        //签发token
+        PlayerLoginResponseDTO loginResult = issueTokenPair(player);
+        qrLoginSessionService.deleteSession(qrToken);   //删除掉已使用的二维码
+
+        //生成用户会话
+        return new QrLoginPollResponseDTO(
+                QrLoginSessionService.STATUS_CONFIRMED,
+                loginResult.player(),
+                loginResult.accessToken(),
+                loginResult.accessTokenExpireAt(),
+                loginResult.refreshToken(),
+                loginResult.refreshTokenExpireAt()
+        );
+    }
+
+    //更新二维码完成状态
+    @Transactional
+    public void confirmQrLogin(String qrToken, String email) {
+        Player player = playerRepository.findByEmail(email)
+                .orElseThrow(() -> new BusinessException("Player not found"));
+        qrLoginSessionService.confirmSession(qrToken, player.getEmail());
+    }
+
+
+    @Transactional
+    public void scanQrLogin(String qrToken, String email) {
+        Player player = playerRepository.findByEmail(email)
+                .orElseThrow(() -> new BusinessException("Player not found"));
+        qrLoginSessionService.scanSession(qrToken, player.getEmail());
+    }
+
+
 }
