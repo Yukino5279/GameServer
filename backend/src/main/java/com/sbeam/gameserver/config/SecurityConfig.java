@@ -33,6 +33,7 @@ public class SecurityConfig {
                                 "/api/players/refresh-token",
                                 "/api/players/qrcode-login",
                                 "/api/players/qrcode-login/poll",
+                                "/error",
                                 // --- Swagger/OpenAPI 专属放行路径 ---
                                 "/v3/api-docs/**",         // 接口文档的 JSON 数据
                                 "/swagger-ui/**",          // Swagger UI 的静态资源 (JS/CSS)

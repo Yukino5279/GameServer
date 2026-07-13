@@ -2,14 +2,15 @@ package com.sbeam.gameserver.security;
 
 import com.sbeam.gameserver.entity.Player;
 import com.sbeam.gameserver.repository.PlayerRepository;
-import com.sbeam.gameserver.service.JwtService;
-import com.sbeam.gameserver.service.JwtTokenStoreService;
+import com.sbeam.gameserver.service.authentication.JwtService;
+import com.sbeam.gameserver.service.authentication.JwtTokenStoreService;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -47,6 +48,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = authHeader.substring(7);
         try {
             String email = jwtService.extractEmail(token);
+            Long playerId = jwtService.extractPlayerId(token);
             Player player = playerRepository.findByEmail(email).orElse(null);
             String tokenInRedis = jwtTokenStoreService.getAccessToken(email);
 
@@ -56,8 +58,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     && SecurityContextHolder.getContext().getAuthentication() == null) {    //是否已登录
 
                 UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(email, null, Collections.emptyList());
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                        new UsernamePasswordAuthenticationToken(playerId, null,
+                                Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER")));
+//                authentication.setDetails(player);   // 可选，存放完整 Player 对象
+                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request)); // 注意合并细节
                 SecurityContextHolder.getContext().setAuthentication(authentication);
 
             }

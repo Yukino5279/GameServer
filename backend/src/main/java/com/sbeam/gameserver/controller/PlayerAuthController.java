@@ -1,8 +1,8 @@
 package com.sbeam.gameserver.controller;
 
-import com.sbeam.gameserver.pojo.DTO.request.*;
-import com.sbeam.gameserver.pojo.DTO.response.*;
-import com.sbeam.gameserver.service.PlayerAuthService;
+import com.sbeam.gameserver.pojo.DTO.authentication.request.*;
+import com.sbeam.gameserver.pojo.DTO.authentication.response.*;
+import com.sbeam.gameserver.service.authentication.PlayerAuthService;
 
 import com.sbeam.gameserver.utils.RequestUtils;
 import jakarta.servlet.http.HttpServletRequest;

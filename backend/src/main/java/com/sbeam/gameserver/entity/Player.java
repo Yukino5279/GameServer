@@ -20,7 +20,7 @@ import java.time.Instant;
 @EntityListeners(AuditingEntityListener.class)
 public class Player {
         @Id
-        @GeneratedValue(strategy = GenerationType.IDENTITY)
+        @GeneratedValue(strategy = GenerationType.IDENTITY) //PK
         @Column(name = "player_id", nullable = false)
         private Long id;
 
