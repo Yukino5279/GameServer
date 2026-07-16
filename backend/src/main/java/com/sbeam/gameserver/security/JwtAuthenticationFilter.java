@@ -44,6 +44,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
+
         //获取token
         String token = authHeader.substring(7);
         try {
@@ -57,6 +58,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     && token.equals(tokenInRedis)                   //票据和 Redis 里存的一致
                     && SecurityContextHolder.getContext().getAuthentication() == null) {    //是否已登录
 
+                //将jwt的playerId放入了Spring Security，所以控制层就知道了当前登录用户是谁。
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(playerId, null,
                                 Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER")));

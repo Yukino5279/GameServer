@@ -4,33 +4,33 @@ import java.util.*;
 public class Main {
 
     public static void main(String[] args) {
-        // 自分の得意な言語で
-        // Let's チャレンジ！！
-        Scanner sc = new Scanner(System.in);
-        int n=sc.nextInt();   //n个地点
-        int k=sc.nextInt();   //K次移动
-        int s=sc.nextInt();     //初始移动位置
-        char[] a=new char[n];   //字母
-        int[][] r= new int[2][n];   //两条路
-        StringBuilder sb = new StringBuilder();
+/***
+        String[] lines = "1123";
 
-        for (int i = 0; i < n; i++) {
-            a[i]=sc.next().charAt(0);
-            int r1=sc.nextInt();
-            int r2=sc.nextInt();
-            r[0][i]=r1;
-            r[1][i]=r2;
+        //1.从lines[0]中取出m
+        int m = Integer.parseInt(lines[0].trim());
+
+        //2.使用有序集合TreeSet（就可以满足题目要求的字母升序）,targetSet是题目要求的集合
+        TreeSet<String> targetSet = new TreeSet<>();
+        //3.将第二行的字母，去空格获得正确字符串
+        String[] str1 = lines[1].trim().split("\\s+");
+        for (int i = 0; i < m; i++) {
+            targetSet.add(str1[i]);
         }
 
-        int sNow=s-1;
-
-        sb.append(a[sNow]);
-        for (int i = 0; i < k; i++) {
-            int m = sc.nextInt();
-            int nextS= r[m-1][sNow]-1;
-            sb.append( a[nextS-1]);        //5 10 5
-            sNow=nextS;
+        //4.同第3步
+        String[] str2 = lines[3].trim().split("\\s+");
+        //5.使用HashMap计算字母出现了多少次
+        HashMap<String, Integer> countMap = new HashMap<>();
+        for (String element : str2) {
+            //6.计数出现的字母
+            countMap.put(element, countMap.getOrDefault(element, 0) + 1);
         }
-        System.out.println(sb);
+
+        for (String key : targetSet) {
+            int count = countMap.getOrDefault(key, 0);
+            System.out.println(key + ":" + count);
+        }
+***/
     }
 }

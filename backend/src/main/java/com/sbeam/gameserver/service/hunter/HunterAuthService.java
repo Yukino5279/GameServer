@@ -2,6 +2,8 @@ package com.sbeam.gameserver.service.hunter;
 
 import com.sbeam.gameserver.exception.BusinessException;
 import com.sbeam.gameserver.pojo.DTO.hunter.request.HunterCreateRequest;
+import com.sbeam.gameserver.pojo.DTO.hunter.request.HunterDeleteRequest;
+import com.sbeam.gameserver.pojo.DTO.hunter.response.HunterSlotResponse;
 import org.springframework.stereotype.Service;
 import com.sbeam.gameserver.entity.HunterAttribute;
 import com.sbeam.gameserver.entity.HunterProfile;
@@ -9,6 +11,10 @@ import com.sbeam.gameserver.repository.HunterAttributeRepository;
 import com.sbeam.gameserver.repository.HunterProfileRepository;
 import com.sbeam.gameserver.repository.PlayerRepository;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 
 /**
@@ -37,6 +43,7 @@ public class HunterAuthService {
     }
 
 
+    //ハンタークリエート
     @Transactional
     public HunterProfile createHunter(Long playerId, HunterCreateRequest request) {
         // 1. 验证玩家是否存在
@@ -74,4 +81,72 @@ public class HunterAuthService {
 
         return savedProfile;   // 返回存档，前端拿到的就是带 id 和 level 的对象
     }
+
+    //ハンター
+    public List<HunterSlotResponse> selectHunter(Long playerId) {
+        // 1. 验证玩家是否存在
+        if (!playerRepository.existsById(playerId)) {
+            throw new BusinessException("玩家不存在");
+        }
+        //2.查询玩家ID所拥有的存档
+        List<HunterProfile> hunters =
+                profileRepository.findByPlayerIdOrderBySlotId(playerId);
+        //3.目的是找到存档号对应的存档
+        Map<Integer, HunterProfile> hunterMap =
+                hunters.stream()
+                        .collect(Collectors.toMap(
+                                HunterProfile::getSlotId,
+                                Function.identity()
+                        ));
+        //返回前端的数据列表
+        List<HunterSlotResponse> slots = new ArrayList<>();
+
+        //4.查看1-3存档是否存在，不存在就返回给前端false
+        for(int slot = 1; slot <= 3; slot++) {
+
+            HunterProfile hunter = hunterMap.get(slot);
+
+            if(hunter == null){
+                slots.add(
+                        new HunterSlotResponse(
+                                slot,
+                                false,
+                                null,
+                                null,
+                                null,
+                                null
+                        )
+                );
+            }else{
+                slots.add(
+                        new HunterSlotResponse(
+                        hunter.getSlotId(),
+                        true,
+                        hunter.getHunterName(),
+                        hunter.getGender(),
+                        hunter.getAppearance(),
+                        hunter.getHunterRank()
+                        )
+                );
+            }
+
+        }
+        return slots;
+    }
+
+    public String deleteHunter(Long playerId, HunterDeleteRequest request){
+        // 1. 验证玩家是否存在
+        if (!playerRepository.existsById(playerId)) {
+            throw new BusinessException("玩家不存在");
+        }
+
+        HunterProfile hunter = profileRepository
+                .findByPlayerIdAndSlotId(playerId, request.slotId())
+                .orElseThrow(() -> new BusinessException("存档不存在"));
+
+        profileRepository.delete(hunter);
+
+        return "deleteSuccess";
+    }
+
 }

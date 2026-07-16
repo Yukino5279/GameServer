@@ -6,13 +6,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * @Description:
+ * @Description:    从
  * @ProjectName: GameServer
  * @Author: Yukino (ラ)
  * @Date: 2026/07/13 0:46
  * @Version: 1.0
  */
-public class PlayerIdGetUtils {
+public class GetPlayerIdUtils {
 
     public static Long getCurrentPlayerId() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
