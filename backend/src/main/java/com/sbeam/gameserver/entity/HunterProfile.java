@@ -13,7 +13,13 @@ import java.time.Instant;
 @Getter
 @Setter
 @Entity
-@Table(name = "hunter_profiles")
+@Table(
+        name = "hunter_profiles",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_hunter_profiles_player_slot",
+                columnNames = {"player_id", "slot_id"}
+        )
+)       //添加唯一约束，值为playerid和slotid，防止高并发时出现同个存档位出现两个猎人数据。
 @EntityListeners(AuditingEntityListener.class)
 public class HunterProfile {
 

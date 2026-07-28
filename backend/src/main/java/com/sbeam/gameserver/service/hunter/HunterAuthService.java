@@ -1,6 +1,7 @@
 package com.sbeam.gameserver.service.hunter;
 
 import com.sbeam.gameserver.exception.BusinessException;
+import com.sbeam.gameserver.pojo.DTO.hunter.request.HunterAppearanceUpdateRequest;
 import com.sbeam.gameserver.pojo.DTO.hunter.request.HunterCreateRequest;
 import com.sbeam.gameserver.pojo.DTO.hunter.request.HunterDeleteRequest;
 import com.sbeam.gameserver.pojo.DTO.hunter.response.HunterSlotResponse;
@@ -147,6 +148,16 @@ public class HunterAuthService {
         profileRepository.delete(hunter);
 
         return "deleteSuccess";
+    }
+
+    @Transactional
+    public HunterProfile updateAppearance(Long playerId, HunterAppearanceUpdateRequest request) {
+        HunterProfile hunter = profileRepository
+                .findByPlayerIdAndSlotId(playerId, request.slotId())
+                .orElseThrow(() -> new BusinessException("存档不存在"));
+
+        hunter.setAppearance(request.appearance());
+        return hunter;
     }
 
 }
