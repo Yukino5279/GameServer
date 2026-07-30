@@ -1,117 +1,104 @@
-# GameServer - Backend Player Authentication & Security Cluster
+# GameServer
+
+> 一个以安全、可扩展战斗逻辑和服务端权威状态为核心的 Java 游戏后端。
 
 <p align="left">
   <b>中文</b> | <a href="./README.ja.md">日本語</a>
 </p>
 
-分布式游戏服务器系统 **「GameServer」** 
+## 为什么做这个项目？
 
-基于设计阶段就融入防御的 **"Security by Design"** 思想，利用 Java/Spring Boot 与 Redis 实现了高并发 API 限流、防缓存穿透、以及无状态的安全会话管理。
+GameServer 是一个从玩家认证逐步扩展到角色、技能、怪物与 PVE 战斗的实践项目。
 
----
+目标不是只完成几个接口，而是练习真实游戏后端中最重要的工程问题：**客户端不可信**、**状态需要有明确归属**、**高频临时数据与长期资产应使用不同存储**，以及业务模块如何在持续迭代中保持可维护。
 
-##  技术栈 (Tech Stack)
+- **安全优先**：密码不明文保存，JWT 鉴权，Redis 管理登录态、验证码与限流。
+- **服务端权威**：攻击、防御、HP、技能倍率和奖励均由服务端读取与结算，客户端只提交意图（例如 `skillId`）。
+- **可复用战斗核心**：Battle Engine 不绑定猎人或怪物实体，后续 PVP/PVE 共用同一套伤害计算规则。
+- **分层与演进**：MySQL 保存玩家、猎人、技能、怪物等长期资产；Redis 保存二维码登录、活跃 PVE 会话和短期战斗记录。
 
-* **Core Framework:** Java / Spring Boot / Spring Data JPA
-* **Database:** MySQL (数据持久化、索引与查询优化)
-* **Caching & Security Control:** Redis (接口限流、登录态管理、验证码缓存)
-* **Security Tools:** BCrypt (密码强盐哈希), JWT (Stateless 无状态鉴权)
-* **Containerization:** Docker / Docker Compose
-* **API Testing & Tools:** Postman, Swagger, DBeaver, Another Redis Desktop
+## 架构图
 
----
-##  开发进度与路线图 (Roadmap)
+```mermaid
+flowchart TB
+    Client["Client / Postman"] --> Security["Spring Security + JWT Filter"]
+    Security --> Controllers["REST Controllers"]
+
+    Controllers --> Auth["Authentication Service"]
+    Controllers --> Hunter["Hunter Service"]
+    Controllers --> Monster["Monster Service"]
+    Controllers --> Pve["PVE Battle Service"]
+
+    Pve --> Skills["Hunter Skill Service / Monster AI"]
+    Skills --> Battle["Battle Service"]
+    Battle --> Engine["Battle Engine\n纯伤害计算"]
+
+    Auth --> Redis[("Redis\nToken / QR / 限流")]
+    Pve --> Redis
+    Auth --> MySQL[("MySQL\n玩家 / 猎人 / 技能 / 怪物")]
+    Hunter --> MySQL
+    Monster --> MySQL
+    Skills --> MySQL
+    Pve --> MySQL
+```
+
+## 已实现模块
+
+### 玩家与安全
+
+- 注册、邮箱验证码、登录、刷新 Token、登出、昵称与密码修改、注销账号。
+- BCrypt 密码哈希、JWT 无状态鉴权、Redis Token 管理。
+- Redis 验证码缓存与接口限流。
+- 二维码登录状态机：`PENDING → SCAN → CONFIRMED → EXPIRED`。
+
+### 猎人与技能
+
+- 三个猎人存档位、创建、查询、删除与仅修改外观。
+- 猎人基础属性：HP、攻击、防御、耐力、魔人槽、等级经验与金币。
+- `skills` 保存技能定义；`hunter_skills` 限定猎人已解锁且可使用的技能。
+
+### 怪物与战斗
+
+- `monsters` 作为可复用怪物模板，保存基础属性与奖励。
+- `monster_skills` 作为怪物技能池，`MonsterAiService` 按权重选择本回合技能。
+- Battle Engine 结算流程：攻击力 → 技能倍率 → 目标防御 → 伤害 → HP 变化 → 死亡状态。
+- PVE 使用 Redis 保存战斗会话、结果与回合事件；胜利后由服务端结算金币与经验。
+
+## 技术栈
+
+| 范畴 | 技术 |
+| --- | --- |
+| 语言与框架 | Java 21、Spring Boot、Spring Web、Spring Validation |
+| 数据持久化 | Spring Data JPA、MySQL |
+| 缓存与短期状态 | Redis、Spring Data Redis |
+| 安全 | Spring Security、JWT、BCrypt |
+| API 与测试 | Swagger/OpenAPI、Postman、JUnit 5、Mockito |
+| 构建 | Gradle |
+
+## 当前目录
 
 ```text
-                 Client
-
-                    │
-
-              RequestUtils
-
-                    │
-
-              Spring Security
-
-                    │
-
-              Authentication
-
-                    │
-
-        ┌───────────┼────────────┐
-
-        │           │            │
-
-    Player      Character(x) Monster(x)
-
-        │           │            │
-
-        └───────────┼────────────┘
-
-                    │
-
-                  Redis
-
-                    │
-                  MySQL
-                 
-
+backend/
+├── src/main/java/com/sbeam/gameserver/
+│   ├── battle/        # 无状态战斗计算核心
+│   ├── controller/    # HTTP 接口
+│   ├── entity/        # JPA 实体与状态枚举
+│   ├── pojo/DTO/      # 请求、响应与会话模型
+│   ├── repository/    # MySQL 数据访问
+│   └── service/       # 认证、猎人、技能、怪物、PVE 业务编排
+└── docs/              # SQL 初始化脚本与开发文档
 ```
 
-### 1.  用户体系与工程基底 (User Core & Foundation)
+## 下一步
 
-- [x] **架构底座搭建**：统一以 `email` 为唯一凭证优化 `players` 表结构，设计 DTO 隔离机密数据，并重构 `SpringBootTest` 全量集成测试确保 DB 通信稳定。
-- [x] **全球化与自动化审计**：动态适配前端用户当地时区，通过数据库层自动触发并记录创建时间（`created_at`）与更新时间（`updated_at`）。
-- [x] **用户生命周期闭环**：实现注册、登录、信息修改（密码/昵称）及彻底注销账号的完整业务链条。
+- [ ] PVE 技能耐力消耗、冷却与掉落结算。
+- [ ] Redis PVE 会话的并发锁与超时后台清理。
+- [ ] PVP 匹配/房间与战斗状态同步。
+- [ ] 管理员权限与技能、怪物配置管理接口。
 
-### 2.  安全防御与身份鉴权 (Security & Auth)
+## 文档
 
-
-- [x] **机密性防御**：引入 **BCrypt** 强盐哈希算法，拒绝密码明文落库。
-- [x] **会话安全锁死**：实装无状态 **JWT 鉴权机制**，支持有效期验证与防 Token 截取，并在 Logout 时彻底销毁 Redis 中的 Session。
-- [x] **多级限流限速 (Anti-DDoS)**：新设 `RequestUtils`，使用 **Redis** 实现多维防刷（单IP 1秒>1次触发429，10分钟上限5次验证码），接入 **SMTP 真实邮件服务**配置 5 分钟自动丢弃验证码，从源头阻断缓存穿透。
-
-### 3.跨端扫码认证架构 (Cross-Platform QR Auth)
-```mermaid
-sequenceDiagram
-
-participant PC
-participant Backend
-participant Redis
-participant Mobile
-
-PC->>Backend: Create QR Code
-Backend->>Redis: Save UUID (PENDING)
-Backend-->>PC: QR Image
-
-loop Polling
-PC->>Backend: Query Status
-Backend->>Redis: Read Status
-Backend-->>PC: PENDING
-end
-
-Mobile->>Backend: Scan QR
-Backend->>Redis: Update SCANNED
-
-PC->>Backend: Poll Again
-Backend-->>PC: SCANNED
-
-Mobile->>Backend: Confirm Login
-Backend->>Redis: CONFIRMED
-
-Backend-->>PC: Issue JWT
-
-      
-```
-- [x] **严格状态机流转 (State Machine)**：基于 Redis 打造 PENDING -> SCAN -> CONFIRMED -> EXPIRED 闭环状态机，利用不可变 Record 定格内存快照。
-- [x] **微交互体验 (UX Driven)**：支持扫码“中间态”（SCAN）反馈，PC 端实时捕获手机端扫描动作并安全展示玩家昵称/头像。
-- [x] **设备级安全隔离 (Device Isolation)**：跨端授权确认后，后端通过 Spring Security 拦截器提取身份，为 PC 端实时签发全新的专属双 Token，彻底切断设备级会话污染。
-
----
-
-##  Next To Do
-
-- [ ] 编写角色模块
-- [ ] 编写怪物模块
-
+- `backend/docs/battle-engine-guide.md`：战斗引擎使用说明。
+- `backend/docs/monster-development-guide.md`：怪物模板与接口说明。
+- `backend/docs/skill-ownership-and-ai-guide.md`：猎人与怪物技能池设计。
+- `backend/docs/redis-pve-battle-guide.md`：Redis PVE 会话与奖励结算。

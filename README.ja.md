@@ -1,173 +1,104 @@
-# GameServer - Backend Player Authentication & Security Cluster
+# GameServer
+
+> セキュリティ、拡張可能な戦闘ロジック、サーバー権威型の状態管理を重視した Java ゲームバックエンドです。
 
 <p align="left">
   <a href="./README.md">中文</a> | <b>日本語</b>
 </p>
 
-分散型ゲームサーバー **「GameServer」**
+## このプロジェクトを作る理由
 
-本プロジェクトは **Security by Design** の考え方を採用し、Java / Spring Boot と Redis を用いて、高負荷環境を想定した認証・認可基盤を構築しています。
+GameServer は、プレイヤー認証からハンター、スキル、モンスター、PVE 戦闘へ段階的に拡張していく実践プロジェクトです。
 
-主な実装内容は、APIレートリミット、キャッシュ保護、JWTによるステートレス認証、およびクロスデバイスQRコードログインです。
+単に API を作るだけでなく、実際のゲームバックエンドで重要になる課題を学ぶことを目的としています。具体的には、**クライアントを信頼しないこと**、**状態の責務を明確にすること**、**高頻度の一時データと長期資産を適切に分離すること**、そして継続的な機能追加でも保守しやすい構造を保つことです。
 
----
+- **Security by Design**：パスワードの非平文保存、JWT 認証、Redis によるログイン状態・認証コード・レート制限管理。
+- **サーバー権威型**：攻撃力、防御力、HP、スキル倍率、報酬はサーバー側で取得・計算し、クライアントは `skillId` などの意図だけを送信します。
+- **再利用可能な戦闘コア**：Battle Engine はハンターやモンスターのエンティティに依存せず、将来の PVP/PVE で共用できます。
+- **段階的な設計**：MySQL はプレイヤー、ハンター、スキル、モンスターなどの長期資産を保存し、Redis は QR ログイン、進行中の PVE、短期戦闘履歴を管理します。
 
-# 技術スタック (Tech Stack)
-
-* **Core Framework:** Java / Spring Boot / Spring Data JPA
-* **Database:** MySQL（データ永続化・インデックス最適化）
-* **Cache & Session:** Redis（レートリミット・セッション管理・認証コードキャッシュ）
-* **Security:** BCrypt（パスワードハッシュ化）、JWT（ステートレス認証）
-* **Container:** Docker / Docker Compose
-* **Development Tools:** Postman / Swagger / DBeaver / Another Redis Desktop
-
----
-
-# 開発ロードマップ (Roadmap)
-
-```text
-                 Client
-
-                    │
-
-              RequestUtils
-
-                    │
-
-              Spring Security
-
-                    │
-
-              Authentication
-
-                    │
-
-        ┌───────────┼────────────┐
-
-        │           │            │
-
-    Player      Character(x) Monster(x)
-
-        │           │            │
-
-        └───────────┼────────────┘
-
-                    │
-
-                  Redis
-
-                    │
-                  MySQL
-                 
-
-```
-
-## 1. ユーザー基盤 (User Core & Foundation)
-
-* [x] **基盤設計**
-
-  * `email` を一意キーとして players テーブルを設計
-  * DTO による機密情報の分離
-  * SpringBootTest を利用した統合テストの整備
-
-* [x] **時刻管理**
-
-  * ユーザーのタイムゾーンに対応
-  * created_at / updated_at をデータベース側で自動管理
-
-* [x] **ユーザーライフサイクル**
-
-  * 新規登録
-  * ログイン
-  * プロフィール更新（パスワード・ニックネーム）
-  * アカウント削除
-
----
-
-## 2. セキュリティ・認証 (Security & Authentication)
-
-* [x] **パスワード保護**
-
-  * BCrypt を利用したソルト付きハッシュ化
-
-* [x] **JWT認証**
-
-  * ステートレス認証
-  * 有効期限の検証
-  * Logout 時に Redis のセッションを削除
-
-* [x] **多段レートリミット**
-
-  * RequestUtils を実装
-  * Redis による IP 単位のアクセス制限
-  * SMTP を利用したメール認証
-  * 認証コードを5分で自動失効
-
----
-
-## 3. クロスデバイスQRコード認証
+## アーキテクチャ
 
 ```mermaid
-sequenceDiagram
+flowchart TB
+    Client["Client / Postman"] --> Security["Spring Security + JWT Filter"]
+    Security --> Controllers["REST Controllers"]
 
-participant PC
-participant Backend
-participant Redis
-participant Mobile
+    Controllers --> Auth["Authentication Service"]
+    Controllers --> Hunter["Hunter Service"]
+    Controllers --> Monster["Monster Service"]
+    Controllers --> Pve["PVE Battle Service"]
 
-PC->>Backend: Create QR Code
-Backend->>Redis: Save UUID (PENDING)
-Backend-->>PC: QR Image
+    Pve --> Skills["Hunter Skill Service / Monster AI"]
+    Skills --> Battle["Battle Service"]
+    Battle --> Engine["Battle Engine\n純粋なダメージ計算"]
 
-loop Polling
-PC->>Backend: Query Status
-Backend->>Redis: Read Status
-Backend-->>PC: PENDING
-end
-
-Mobile->>Backend: Scan QR
-Backend->>Redis: Update SCANNED
-
-PC->>Backend: Poll Again
-Backend-->>PC: SCANNED
-
-Mobile->>Backend: Confirm Login
-Backend->>Redis: CONFIRMED
-
-Backend-->>PC: Issue JWT
-
-      
+    Auth --> Redis[("Redis\nToken / QR / レート制限")]
+    Pve --> Redis
+    Auth --> MySQL[("MySQL\nプレイヤー / ハンター / スキル / モンスター")]
+    Hunter --> MySQL
+    Monster --> MySQL
+    Skills --> MySQL
+    Pve --> MySQL
 ```
 
-* [x] **状態管理（State Machine）**
+## 実装済みモジュール
 
-  * Redis を利用して
+### プレイヤーとセキュリティ
 
+- 登録、メール認証コード、ログイン、Token 更新、ログアウト、ニックネーム・パスワード変更、アカウント削除。
+- BCrypt パスワードハッシュ、JWT ステートレス認証、Redis Token 管理。
+- Redis を使った認証コードキャッシュと API レート制限。
+- QR ログイン状態機械：`PENDING → SCAN → CONFIRMED → EXPIRED`。
+
+### ハンターとスキル
+
+- 3 つのハンターセーブスロット、作成、照会、削除、外観のみの変更。
+- HP、攻撃力、防御力、スタミナ、魔人ゲージ、ランク経験値、ゴールド。
+- `skills` はスキル定義を保存し、`hunter_skills` はハンターが習得済みで使用可能なスキルを限定します。
+
+### モンスターと戦闘
+
+- `monsters` は再利用可能なモンスターテンプレートで、基本ステータスと報酬を保存します。
+- `monster_skills` はモンスターのスキルプールで、`MonsterAiService` が重みに従ってターンごとのスキルを選択します。
+- Battle Engine の処理：攻撃力 → スキル倍率 → 対象防御力 → ダメージ → HP 変化 → 死亡状態。
+- PVE は Redis に戦闘セッション、結果、ターンイベントを保存し、勝利時にサーバー側でゴールドと経験値を精算します。
+
+## 技術スタック
+
+| 分野 | 技術 |
+| --- | --- |
+| 言語・フレームワーク | Java 21、Spring Boot、Spring Web、Spring Validation |
+| 永続化 | Spring Data JPA、MySQL |
+| キャッシュ・短期状態 | Redis、Spring Data Redis |
+| セキュリティ | Spring Security、JWT、BCrypt |
+| API・テスト | Swagger/OpenAPI、Postman、JUnit 5、Mockito |
+| ビルド | Gradle |
+
+## ディレクトリ構成
+
+```text
+backend/
+├── src/main/java/com/sbeam/gameserver/
+│   ├── battle/        # ステートレスな戦闘計算コア
+│   ├── controller/    # HTTP API
+│   ├── entity/        # JPA エンティティと状態列挙型
+│   ├── pojo/DTO/      # リクエスト、レスポンス、セッションモデル
+│   ├── repository/    # MySQL データアクセス
+│   └── service/       # 認証、ハンター、スキル、モンスター、PVE の業務処理
+└── docs/              # SQL 初期化スクリプトと開発ドキュメント
 ```
-PENDING
- ↓
-SCANNED
- ↓
-CONFIRMED
- ↓
-EXPIRED
-```
 
-の状態遷移を実装
+## 次の予定
 
-* [x] **リアルタイム状態同期**
+- [ ] PVE のスタミナ消費、クールダウン、ドロップ精算。
+- [ ] Redis PVE セッションの並行実行ロックとタイムアウトのバックグラウンド掃除。
+- [ ] PVP マッチング/ルームと戦闘状態同期。
+- [ ] 管理者権限、およびスキル・モンスター設定管理 API。
 
-  * PC側でスキャン状態をリアルタイム取得
-  * ユーザー名・アバターを表示
+## ドキュメント
 
-* [x] **デバイス分離**
-
-  * 認証完了後にPC専用のJWTを新規発行
-  * 端末間のセッションを分離
-
----
-
-# Next To Do
-
-* [ ] キャラクターモジュール
-* [ ] モンスターモジュール
+- `backend/docs/battle-engine-guide.md`：Battle Engine の使い方。
+- `backend/docs/monster-development-guide.md`：モンスターテンプレートと API。
+- `backend/docs/skill-ownership-and-ai-guide.md`：ハンター・モンスターのスキルプール設計。
+- `backend/docs/redis-pve-battle-guide.md`：Redis PVE セッションと報酬精算。
