@@ -1,6 +1,7 @@
 package com.sbeam.gameserver.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -58,6 +59,8 @@ public class HunterProfile {
     @Column(name = "hunter_rank_exp")
     private Long hunterRankExp;
 
+    @Column(name = "gold")
+    private Long gold;
 
     @CreatedDate // 自动填充创建时间
     @Column(name = "created_at")

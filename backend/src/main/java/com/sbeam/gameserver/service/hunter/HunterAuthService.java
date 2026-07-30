@@ -65,6 +65,8 @@ public class HunterAuthService {
         profile.setGender(request.gender());
         profile.setAppearance(request.appearance());
         profile.setHunterRank(1L);   // 新猎人初始等级为1
+        profile.setHunterRankExp(0L);
+        profile.setGold(0L);
         HunterProfile savedProfile = profileRepository.save(profile);
 
         // 4. 初始化猎人属性（默认值）
@@ -115,6 +117,7 @@ public class HunterAuthService {
                                 null,
                                 null,
                                 null,
+                                null,
                                 null
                         )
                 );
@@ -126,7 +129,8 @@ public class HunterAuthService {
                         hunter.getHunterName(),
                         hunter.getGender(),
                         hunter.getAppearance(),
-                        hunter.getHunterRank()
+                        hunter.getHunterRank(),
+                        hunter.getGold()
                         )
                 );
             }

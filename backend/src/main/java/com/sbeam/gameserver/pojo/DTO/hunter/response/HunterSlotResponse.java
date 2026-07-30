@@ -13,6 +13,7 @@ public record HunterSlotResponse(Integer slotId,
                                  String hunterName,
                                  Integer gender,
                                  String appearance,
-                                 Long hunterRank) {
+                                 Long hunterRank,
+                                 Long gold) {
 
 }
