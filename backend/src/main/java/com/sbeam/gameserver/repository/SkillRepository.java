@@ -10,4 +10,6 @@ import java.util.Optional;
 public interface SkillRepository extends JpaRepository<Skill, Long> {
 
     Optional<Skill> findByIdAndEnabledTrue(Long id);
+
+    Optional<Skill> findBySkillCodeAndEnabledTrue(String skillCode);
 }

@@ -1,0 +1,2 @@
+ALTER TABLE hunter_profiles
+    ADD COLUMN gold BIGINT NOT NULL DEFAULT 0;

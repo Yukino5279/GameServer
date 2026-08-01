@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * @Description: 从数据库中查询技能数据
+ * @Description: 从数据库中通过ID查询技能数据
  * @ProjectName: GameServer
  * @Author: Yukino (ラ)
  * @Date: 2026/07/28 18:42
@@ -27,4 +27,12 @@ public class SkillService {
         return skillRepository.findByIdAndEnabledTrue(skillId)
                 .orElseThrow(() -> new BusinessException("技能不存在或已禁用"));
     }
+
+
+    @Transactional(readOnly = true)
+    public Skill getEnabledSkillByCode(String skillCode) {
+        return skillRepository.findBySkillCodeAndEnabledTrue(skillCode)
+                .orElseThrow(() -> new BusinessException("技能不存在或已禁用"));
+    }
+
 }

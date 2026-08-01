@@ -28,7 +28,7 @@ public class BattleService {
     }
 
     public BattleResponse resolve(BattleRequest request) {
-        Skill skill = skillService.getEnabledSkill(request.skillId());      //调用skill服务，查询技能信息，并组装结果
+        Skill skill = skillService.getEnabledSkill(request.skillId());    //调用skill服务，查询技能信息，并组装结果
         BattleCalculation calculation = battleEngine.resolve(
                 request.attacker(),
                 request.target(),
