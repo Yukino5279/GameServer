@@ -37,4 +37,6 @@ public class MonsterController {
     public MonsterResponse getEnabledMonster(@PathVariable @Positive Long monsterId) {
         return monsterService.getEnabledMonster(monsterId);
     }
+
+
 }

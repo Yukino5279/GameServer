@@ -1,104 +1,178 @@
 # GameServer
 
-> セキュリティ、拡張可能な戦闘ロジック、サーバー権威型の状態管理を重視した Java ゲームバックエンドです。
+> Java 21、Spring Boot、MySQL、Redis を使用した、サーバー権威型ゲームバックエンドの実践プロジェクトです。
 
 <p align="left">
   <a href="./README.md">中文</a> | <b>日本語</b>
 </p>
 
-## このプロジェクトを作る理由
+## プロジェクトの目的
 
-GameServer は、プレイヤー認証からハンター、スキル、モンスター、PVE 戦闘へ段階的に拡張していく実践プロジェクトです。
+GameServer は、プレイヤー認証からハンター、スキル、装備技、モンスター AI、Battle Engine、Redis PVE セッションまでを段階的に実装するプロジェクトです。
 
-単に API を作るだけでなく、実際のゲームバックエンドで重要になる課題を学ぶことを目的としています。具体的には、**クライアントを信頼しないこと**、**状態の責務を明確にすること**、**高頻度の一時データと長期資産を適切に分離すること**、そして継続的な機能追加でも保守しやすい構造を保つことです。
+主な設計方針：
 
-- **Security by Design**：パスワードの非平文保存、JWT 認証、Redis によるログイン状態・認証コード・レート制限管理。
-- **サーバー権威型**：攻撃力、防御力、HP、スキル倍率、報酬はサーバー側で取得・計算し、クライアントは `skillId` などの意図だけを送信します。
-- **再利用可能な戦闘コア**：Battle Engine はハンターやモンスターのエンティティに依存せず、将来の PVP/PVE で共用できます。
-- **段階的な設計**：MySQL はプレイヤー、ハンター、スキル、モンスターなどの長期資産を保存し、Redis は QR ログイン、進行中の PVE、短期戦闘履歴を管理します。
+- **サーバー権威型**：クライアントは操作意図のみを送り、能力値、倍率、装備、解放状態、報酬はサーバー側で検証します。
+- **長期状態と一時状態の分離**：MySQL はアカウントとキャラクター資産、Redis は Token、認証コード、QR ログイン、進行中の戦闘を保存します。
+- **共通スキルと利用元の分離**：`skills` は共通定義のみを持ち、ハンター、装備、モンスターが個別の関連テーブルを持ちます。
+- **業務処理と計算の分離**：Service は検証とオーケストレーション、Battle Engine は純粋なダメージ計算を担当します。
+
+## 現在の状態
+
+- 登録、JWT ログイン、Token 更新、ログアウト、メール認証、QR ログインを実装済み。
+- 3 つのハンターセーブスロット、能力値、ゴールド、外観変更を実装済み。
+- 6 テーブルのスキルモデル、装備技、モンスタースキルプールを実装済み。
+- Redis を利用した PVE セッション、50 分タイムアウト、ターン処理、報酬精算を実装済み。
+- Demo フロントエンドから主要フローを実行可能。
+- Backend：30 tests passed / 0 failed、Frontend：Vite production build success。
 
 ## アーキテクチャ
 
 ```mermaid
 flowchart TB
-    Client["Client / Postman"] --> Security["Spring Security + JWT Filter"]
+    Client["Frontend / Postman / Game Client"] --> Security["Spring Security + JWT Filter"]
     Security --> Controllers["REST Controllers"]
 
-    Controllers --> Auth["Authentication Service"]
-    Controllers --> Hunter["Hunter Service"]
-    Controllers --> Monster["Monster Service"]
-    Controllers --> Pve["PVE Battle Service"]
+    Controllers --> Auth["Authentication Services"]
+    Controllers --> Hunter["Hunter Services"]
+    Controllers --> Loadout["Skill Loadout Query"]
+    Controllers --> Monster["Monster Services"]
+    Controllers --> PVE["PVE Battle Service"]
 
-    Pve --> Skills["Hunter Skill Service / Monster AI"]
-    Skills --> Battle["Battle Service"]
-    Battle --> Engine["Battle Engine\n純粋なダメージ計算"]
+    Loadout --> HunterSkill["Hunter Skill Service"]
+    Loadout --> EquipmentMove["Equipment Move Service"]
+    PVE --> Resolver["Hunter Combat Skill Resolver"]
+    Resolver --> HunterSkill
+    Resolver --> EquipmentMove
+    PVE --> MonsterAI["Monster AI / Skill Pool"]
+    PVE --> Battle["Battle Service"]
+    Battle --> Engine["Battle Engine\n純粋計算"]
 
-    Auth --> Redis[("Redis\nToken / QR / レート制限")]
-    Pve --> Redis
-    Auth --> MySQL[("MySQL\nプレイヤー / ハンター / スキル / モンスター")]
+    Auth --> Redis[("Redis\nToken / Code / QR")]
+    PVE --> RedisBattle[("Redis\nPVE Session / Result / Event")]
+    Auth --> MySQL[("MySQL")]
     Hunter --> MySQL
+    HunterSkill --> MySQL
+    EquipmentMove --> MySQL
     Monster --> MySQL
-    Skills --> MySQL
-    Pve --> MySQL
+    PVE --> MySQL
 ```
 
-## 実装済みモジュール
+## 全体フロー
 
-### プレイヤーとセキュリティ
-
-- 登録、メール認証コード、ログイン、Token 更新、ログアウト、ニックネーム・パスワード変更、アカウント削除。
-- BCrypt パスワードハッシュ、JWT ステートレス認証、Redis Token 管理。
-- Redis を使った認証コードキャッシュと API レート制限。
-- QR ログイン状態機械：`PENDING → SCAN → CONFIRMED → EXPIRED`。
-
-### ハンターとスキル
-
-- 3 つのハンターセーブスロット、作成、照会、削除、外観のみの変更。
-- HP、攻撃力、防御力、スタミナ、魔人ゲージ、ランク経験値、ゴールド。
-- `skills` はスキル定義を保存し、`hunter_skills` はハンターが習得済みで使用可能なスキルを限定します。
-
-### モンスターと戦闘
-
-- `monsters` は再利用可能なモンスターテンプレートで、基本ステータスと報酬を保存します。
-- `monster_skills` はモンスターのスキルプールで、`MonsterAiService` が重みに従ってターンごとのスキルを選択します。
-- Battle Engine の処理：攻撃力 → スキル倍率 → 対象防御力 → ダメージ → HP 変化 → 死亡状態。
-- PVE は Redis に戦闘セッション、結果、ターンイベントを保存し、勝利時にサーバー側でゴールドと経験値を精算します。
-
-## 技術スタック
-
-| 分野 | 技術 |
-| --- | --- |
-| 言語・フレームワーク | Java 21、Spring Boot、Spring Web、Spring Validation |
-| 永続化 | Spring Data JPA、MySQL |
-| キャッシュ・短期状態 | Redis、Spring Data Redis |
-| セキュリティ | Spring Security、JWT、BCrypt |
-| API・テスト | Swagger/OpenAPI、Postman、JUnit 5、Mockito |
-| ビルド | Gradle |
-
-## ディレクトリ構成
+### 認証
 
 ```text
-backend/
-├── src/main/java/com/sbeam/gameserver/
-│   ├── battle/        # ステートレスな戦闘計算コア
-│   ├── controller/    # HTTP API
-│   ├── entity/        # JPA エンティティと状態列挙型
-│   ├── pojo/DTO/      # リクエスト、レスポンス、セッションモデル
-│   ├── repository/    # MySQL データアクセス
-│   └── service/       # 認証、ハンター、スキル、モンスター、PVE の業務処理
-└── docs/              # SQL 初期化スクリプトと開発ドキュメント
+メール認証コード → 登録 → BCrypt パスワード保存
+→ ログイン → Access / Refresh Token 発行
+→ Redis Token 保存 → JWT Filter → playerId を SecurityContext に保存
 ```
 
-## 次の予定
+### スキルロードアウト
 
-- [ ] PVE のスタミナ消費、クールダウン、ドロップ精算。
-- [ ] Redis PVE セッションの並行実行ロックとタイムアウトのバックグラウンド掃除。
-- [ ] PVP マッチング/ルームと戦闘状態同期。
-- [ ] 管理者権限、およびスキル・モンスター設定管理 API。
+```text
+ハンター取得
+→ ハンター固有スキルと解放状態を確認
+→ equipped=true の有効装備をサーバー側で取得
+→ 装備技と解放状態を確認
+→ hunterSkills / equipmentMoves を別々に返却
+```
+
+### PVE
+
+```text
+ハンターとモンスターを選択
+→ Redis に戦闘セッションを作成
+→ skillId または equipmentMoveId を送信
+→ スキル元・現在装備・解放・enabled を検証
+→ Battle Engine でダメージ計算
+→ モンスター AI が有効スキルを重み付き選択
+→ HP、勝敗、報酬、Redis セッションを更新
+```
+
+ダメージ処理：
+
+```text
+攻撃者 → 攻撃力 → スキル倍率 → 対象防御力
+→ ダメージ → HP 更新 → 死亡判定 → レスポンス
+```
+
+## スキルデータモデル
+
+| テーブル | 責務 |
+| --- | --- |
+| `skills` | 共通スキル定義とグローバル enabled |
+| `hunter_skills` | ハンター固有スキルカタログ |
+| `hunter_unlocked_skills` | ハンター固有スキルの解放記録 |
+| `equipments` | 装備定義 |
+| `hunter_equipments` | ハンターの所持・装備状態 |
+| `equipment_moves` | 論理入力、装備技、コンボノード |
+| `hunter_unlocked_equipment_moves` | 装備技の解放記録 |
+| `monster_skills` | モンスタースキルプールと AI 重み |
+
+解放状態はレコードの存在で表し、`enabled` は一時停止にのみ使用します。
+
+## 主な API
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/api/players/register` | プレイヤー登録 |
+| `POST` | `/api/players/login` | ログイン |
+| `GET` | `/api/hunter/selectAll` | セーブスロット一覧 |
+| `PATCH` | `/api/hunter/appearance` | 外観のみ変更 |
+| `GET` | `/api/hunter-skills?slotId=1` | スキルと現在装備技を取得 |
+| `GET` | `/api/monsters` | 有効モンスター一覧 |
+| `POST` | `/api/pve-battles` | PVE 開始 |
+| `POST` | `/api/pve-battles/{battleId}/attack` | 1 ターン攻撃 |
+| `POST` | `/api/pve-battles/{battleId}/abandon` | 戦闘放棄 |
+
+## 起動
+
+必要環境：Java 21、MySQL 8.0+、Redis、Node.js 20+。
+
+Backend：
+
+```powershell
+cd backend
+.\gradlew.bat bootRun
+```
+
+Frontend：
+
+```powershell
+cd frontend
+pnpm install
+pnpm dev
+```
+
+Swagger：`http://localhost:8080/swagger-ui.html`
+
+Demo：`http://localhost:5173/`
+
+## テスト
+
+```powershell
+cd backend
+.\gradlew.bat compileJava
+.\gradlew.bat test
+
+cd ..\frontend
+pnpm build
+```
+
+## 現在の制限
+
+- Redis PVE の分散ロック、冪等性、楽観的バージョン管理は未実装。
+- MySQL 報酬トランザクションと Redis セッション終了の整合性対策は未実装。
+- 戦闘ルームの装備スナップショット、ランタイムコンボ時間窓、スタミナ、クールダウンは未実装。
+- PVP マッチングと戦闘ルームは未実装。
 
 ## ドキュメント
 
-- `backend/docs/battle-engine-guide.md`：Battle Engine の使い方。
-- `backend/docs/monster-development-guide.md`：モンスターテンプレートと API。
-- `backend/docs/skill-ownership-and-ai-guide.md`：ハンター・モンスターのスキルプール設計。
-- `backend/docs/redis-pve-battle-guide.md`：Redis PVE セッションと報酬精算。
+- [ドキュメント一覧](backend/docs/README.md)
+- [2026-08-11 更新・リファクタリング記録](backend/docs/update-2026-08-11.md)
+- [モジュール開発ガイド（中国語）](backend/docs/module-reference.md)
+- [スキルシステム・移行ガイド](backend/docs/skill-ownership-and-ai-guide.md)
+- [Battle Engine ガイド](backend/docs/battle-engine-guide.md)
+- [PVE 開発ガイド](backend/docs/pve-battle-development-guide.md)
+- [Frontend Demo ガイド](backend/docs/frontend-demo-guide.md)

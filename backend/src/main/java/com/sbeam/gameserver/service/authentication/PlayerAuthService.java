@@ -111,8 +111,8 @@ public class PlayerAuthService {
 
     //登出账号
     @Transactional
-    public void logout(String email) {
-        Player player = playerRepository.findByEmail(email)
+    public void logout(Long playerId) {
+        Player player = playerRepository.findById(playerId)
                 .orElseThrow(() -> new BusinessException("账号不存在"));
 
         jwtTokenStoreService.deleteAllTokens(player.getEmail());
@@ -229,17 +229,17 @@ public class PlayerAuthService {
 
     //更新二维码完成状态
     @Transactional
-    public void confirmQrLogin(String qrToken, String email) {
-        Player player = playerRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException("Player not found"));
+    public void confirmQrLogin(String qrToken, Long playerId) {
+        Player player = playerRepository.findById(playerId)
+                .orElseThrow(() -> new BusinessException("確認失敗"));
         qrLoginSessionService.confirmSession(qrToken, player.getEmail());
     }
 
 
     @Transactional
-    public void scanQrLogin(String qrToken, String email) {
-        Player player = playerRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException("Player not found"));
+    public void scanQrLogin(String qrToken, Long playerId) {
+        Player player = playerRepository.findById(playerId)
+                .orElseThrow(() -> new BusinessException("Scan失敗"));
         qrLoginSessionService.scanSession(qrToken, player.getEmail());
     }
 

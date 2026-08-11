@@ -2,7 +2,6 @@ package com.sbeam.gameserver.service.monster;
 
 import com.sbeam.gameserver.entity.MonsterSkill;
 import com.sbeam.gameserver.exception.BusinessException;
-import com.sbeam.gameserver.repository.MonsterSkillRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -18,15 +17,14 @@ import java.util.concurrent.ThreadLocalRandom;
 @Service
 public class MonsterAiService {
 
-    private final MonsterSkillRepository monsterSkillRepository;
+    private final MonsterSkillService monsterSkillService;
 
-    public MonsterAiService(MonsterSkillRepository monsterSkillRepository) {
-        this.monsterSkillRepository = monsterSkillRepository;
+    public MonsterAiService(MonsterSkillService monsterSkillService) {
+        this.monsterSkillService = monsterSkillService;
     }
 
     public Long chooseSkillId(Long monsterId) {
-        List<MonsterSkill> skills = monsterSkillRepository
-                .findByMonsterIdAndEnabledTrueOrderByWeightDescIdAsc(monsterId);
+        List<MonsterSkill> skills = monsterSkillService.listUsableSkills(monsterId);
         if (skills.isEmpty()) {
             throw new BusinessException("怪物没有可用技能");
         }

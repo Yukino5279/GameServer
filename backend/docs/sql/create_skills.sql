@@ -15,9 +15,17 @@ CREATE TABLE IF NOT EXISTS skills (
     CONSTRAINT chk_skills_cooldown_ms CHECK (cooldown_ms >= 0)
 );
 
-INSERT INTO skills (skill_code, skill_name, damage_multiplier, stamina_cost, cooldown_ms, enabled)
+INSERT INTO skills (
+    skill_code,
+    skill_name,
+    damage_multiplier,
+    stamina_cost,
+    cooldown_ms,
+    enabled
+)
 VALUES
     ('BASIC_ATTACK', '普通攻击', 1.0000, 0, 0, 1),
+    ('CHARGED_ATTACK', '蓄力攻击', 1.3000, 15, 900, 1),
     ('HEAVY_SLASH', '重斩', 1.5000, 20, 1500, 1),
     ('MONSTER_CLAW', '怪物爪击', 1.2000, 0, 1200, 1)
 ON DUPLICATE KEY UPDATE

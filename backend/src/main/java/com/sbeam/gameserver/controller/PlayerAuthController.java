@@ -4,6 +4,7 @@ import com.sbeam.gameserver.pojo.DTO.authentication.request.*;
 import com.sbeam.gameserver.pojo.DTO.authentication.response.*;
 import com.sbeam.gameserver.service.authentication.PlayerAuthService;
 
+import com.sbeam.gameserver.utils.GetPlayerIdUtils;
 import com.sbeam.gameserver.utils.RequestUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -11,7 +12,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.security.core.Authentication;
 
 @RestController
 @RequestMapping("/api/players")
@@ -64,8 +64,9 @@ public class PlayerAuthController {
 
 
     @PostMapping("/logout")
-    public MessageResponseDTO logout(Authentication authentication) {
-        playerAuthService.logout(authentication.getName());
+    public MessageResponseDTO logout() {
+        Long playerId = GetPlayerIdUtils.getCurrentPlayerId();
+        playerAuthService.logout(playerId);
         return new MessageResponseDTO("退出登录成功，已清除该设备登录信息");
     }
 
@@ -100,17 +101,18 @@ public class PlayerAuthController {
     }
 
     @PostMapping("/qrcode-login/confirm")
-    public MessageResponseDTO confirmQrLogin(Authentication authentication,
-                                             @Valid @RequestBody QrLoginConfirmRequest request) {
-        playerAuthService.confirmQrLogin(request.getQrToken(), authentication.getName());
+    public MessageResponseDTO confirmQrLogin(@Valid @RequestBody QrLoginConfirmRequest request) {
+        Long playerId = GetPlayerIdUtils.getCurrentPlayerId();
+        playerAuthService.confirmQrLogin(request.getQrToken(), playerId);
         return new MessageResponseDTO("QR login confirmed successfully");
     }
 
     //用户已扫描，未确认
     @PostMapping("/qrcode-login/scan")
     //authentication就是带有token的数据
-    public MessageResponseDTO scanQrLogin(Authentication authentication,@Valid @RequestBody QrLoginScanRequest request) {
-        playerAuthService.scanQrLogin(request.getQrToken(), authentication.getName());
+    public MessageResponseDTO scanQrLogin(@Valid @RequestBody QrLoginScanRequest request) {
+        Long playerId = GetPlayerIdUtils.getCurrentPlayerId();
+        playerAuthService.scanQrLogin(request.getQrToken(),playerId);
         return new MessageResponseDTO("QR login Scan successfully");
     }
 

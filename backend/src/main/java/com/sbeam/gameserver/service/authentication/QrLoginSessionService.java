@@ -116,7 +116,7 @@ public class QrLoginSessionService {
         }
 
         if (value.startsWith(SCAN_VALUE_PREFIX)) {
-            String email = value.substring(STATUS_SCAN.length());
+            String email = value.substring(SCAN_VALUE_PREFIX.length());
             return new QrLoginSessionState(STATUS_SCAN, email);
         }
 

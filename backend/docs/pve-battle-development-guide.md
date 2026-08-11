@@ -71,7 +71,17 @@ POST /api/pve-battles/{battleId}/attack
 }
 ```
 
-服务端依次执行：校验猎人已解锁所选技能；猎人攻击怪物；怪物未死亡时，`MonsterAiService` 从该怪物的技能池按权重选择本回合技能反击；然后返回双方 HP、双方本回合伤害及实际使用的技能 ID。
+装备招式则提交：
+
+```json
+{
+  "equipmentMoveId": 10
+}
+```
+
+`skillId` 与 `equipmentMoveId` 必须且只能提交一个。服务端不会相信客户端提供的装备信息，而是通过 `HunterEquipmentProvider` 从 `hunter_equipments.equipped=true` 重新验证。
+
+服务端依次执行：按猎人自身技能或装备招式来源完成校验；猎人攻击怪物；怪物未死亡时，`MonsterAiService` 从全局启用且属于当前怪物的技能池中按权重选择技能反击；然后返回双方 HP、伤害、公共技能 ID 以及可选的装备招式 ID。
 
 ### 放弃战斗
 

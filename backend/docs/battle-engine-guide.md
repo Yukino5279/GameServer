@@ -13,7 +13,7 @@ PVP 和 PVE 都调用 `BattleService`。各自业务服务负责从猎人或怪�
 
 ## 技能表
 
-执行 [create_skills.sql](sql/create_skills.sql) 创建并初始化 `skills` 表。脚本提供三个示例技能：`BASIC_ATTACK`、`HEAVY_SLASH` 和 `MONSTER_CLAW`。
+执行 [create_skills.sql](sql/create_skills.sql) 创建并初始化 `skills` 表。脚本提供 `BASIC_ATTACK`、`CHARGED_ATTACK`、`HEAVY_SLASH` 和 `MONSTER_CLAW` 示例。
 
 技能表的重要字段如下：
 
@@ -26,7 +26,7 @@ PVP 和 PVE 都调用 `BattleService`。各自业务服务负责从猎人或怪�
 | `cooldown_ms` | 冷却时长；由 PVP/PVE 服务维护冷却状态。 |
 | `enabled` | 是否允许使用；禁用技能不能参与战斗。 |
 
-`BattleService` 会通过 `skillId` 查询 `enabled = true` 的技能。技能不存在或被禁用时会抛出业务异常，因此客户端不能直接伪造伤害倍率。
+`BattleService` 会通过已经完成来源校验的 `skillId` 查询 `enabled = true` 的技能。猎人目录、装备招式或怪物技能池的来源校验由上层服务完成，客户端不能直接伪造伤害倍率。
 
 ## 伤害规则
 
@@ -59,7 +59,7 @@ public class PveBattleService {
 
 构造攻击方、目标和技能 ID 后调用：
 
-```java
+```text
 import com.sbeam.gameserver.battle.Combatant;
 import com.sbeam.gameserver.pojo.DTO.battle.request.BattleRequest;
 import com.sbeam.gameserver.pojo.DTO.battle.response.BattleResponse;

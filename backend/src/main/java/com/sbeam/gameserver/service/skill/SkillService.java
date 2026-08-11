@@ -6,6 +6,10 @@ import com.sbeam.gameserver.repository.SkillRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
 /**
  * @Description: 从数据库中通过ID查询技能数据
  * @ProjectName: GameServer
@@ -35,4 +39,16 @@ public class SkillService {
                 .orElseThrow(() -> new BusinessException("技能不存在或已禁用"));
     }
 
+    @Transactional(readOnly = true)
+    public Optional<Skill> findEnabledSkill(Long skillId) {
+        return skillRepository.findByIdAndEnabledTrue(skillId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Skill> findEnabledSkills(Collection<Long> skillIds) {
+        if (skillIds.isEmpty()) {
+            return List.of();
+        }
+        return skillRepository.findByIdInAndEnabledTrue(skillIds);
+    }
 }

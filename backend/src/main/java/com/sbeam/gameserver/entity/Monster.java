@@ -65,7 +65,7 @@ public class Monster {
 
     @NotNull
     @Column(name = "enabled", nullable = false)
-    private Integer enabled;
+    private boolean enabled;
 
     @CreatedDate // 自动填充创建时间
     @Column(name = "created_at", nullable = true)

@@ -1,6 +1,7 @@
 package com.sbeam.gameserver.pojo.DTO.pve.request;
 
-import jakarta.validation.constraints.NotNull;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Positive;
 
 /**
@@ -11,8 +12,16 @@ import jakarta.validation.constraints.Positive;
  * @Version: 1.0
  */
 public record PveBattleAttackRequest(
-        @NotNull(message = "技能 ID 不能为空")
         @Positive(message = "技能 ID 必须大于 0")
-        Long skillId
+        Long skillId,
+
+        @Positive(message = "装备招式 ID 必须大于 0")
+        Long equipmentMoveId
 ) {
+
+        @JsonIgnore
+        @AssertTrue(message = "必须且只能提交 skillId 或 equipmentMoveId 其中一个")
+        public boolean isSingleActionSelected() {
+                return (skillId == null) != (equipmentMoveId == null);
+        }
 }
