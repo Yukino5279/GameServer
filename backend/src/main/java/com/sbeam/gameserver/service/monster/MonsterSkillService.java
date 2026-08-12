@@ -35,16 +35,20 @@ public class MonsterSkillService {
         this.skillService = skillService;
     }
 
+    //返回怪物可用技能池
     @Transactional(readOnly = true)
     public List<MonsterSkill> listUsableSkills(Long monsterId) {
+        //先把当前怪物的可用技能放入pool。局部可用技能
         List<MonsterSkill> pool = monsterSkillRepository
                 .findByMonsterIdAndEnabledTrueOrderByWeightDescIdAsc(monsterId);
+        //查询并保存pool的所有可用skillId，等价于有for的list.add(MonsterSkill.getSkillId)。全局可用技能
         Set<Long> globallyEnabledSkillIds = skillService.findEnabledSkills(
                         pool.stream().map(MonsterSkill::getSkillId).toList()
                 ).stream()
-                .map(Skill::getId)
-                .collect(Collectors.toSet());
+                .map(Skill::getId) //返回的全局可用的技能Id
+                .collect(Collectors.toSet()); //固定语法保存为set
         return pool.stream()
+                //monsterSkill相当于for的临时变量，contains：当前 monsterSkill 的 skillId是否存在于 globallyEnabledSkillIds 这个 Set 中
                 .filter(monsterSkill -> globallyEnabledSkillIds.contains(monsterSkill.getSkillId()))
                 .toList();
     }
