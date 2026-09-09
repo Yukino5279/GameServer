@@ -51,9 +51,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String email = jwtService.extractEmail(token);
             Long playerId = jwtService.extractPlayerId(token);
             Player player = playerRepository.findByEmail(email).orElse(null);
-            String tokenInRedis = jwtTokenStoreService.getAccessToken(email);
+            String sessionId = jwtService.extractSessionId(token);
+            String tokenInRedis = jwtTokenStoreService.getAccessToken(email, sessionId);
 
             if (player != null
+                    && player.getId().equals(playerId)
                     && jwtService.isAccessTokenValid(token, email)  //票据过期状态、签名一致
                     && token.equals(tokenInRedis)                   //票据和 Redis 里存的一致
                     && SecurityContextHolder.getContext().getAuthentication() == null) {    //是否已登录

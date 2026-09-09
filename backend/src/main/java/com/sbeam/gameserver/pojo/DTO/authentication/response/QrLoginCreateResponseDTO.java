@@ -11,6 +11,6 @@ import java.time.Instant;
  * @Date: 2026/06/25 19:45
  * @Version: 1.0
  */
-public record QrLoginCreateResponseDTO (String qrToken, String qrContent, Instant expireAt) {
+public record QrLoginCreateResponseDTO (String qrToken, String qrContent, Instant expireAt, String pollToken) {
 
 }

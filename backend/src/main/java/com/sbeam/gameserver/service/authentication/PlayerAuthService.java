@@ -9,6 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class PlayerAuthService {
@@ -92,30 +93,41 @@ public class PlayerAuthService {
     @Transactional
     public PlayerLoginResponseDTO refreshToken(String refreshToken) {
         String email;
+        String sessionId;
         try {
             email = jwtService.extractEmail(refreshToken);
+            sessionId = jwtService.extractSessionId(refreshToken);
+            if (!jwtService.isRefreshTokenValid(refreshToken, email)) {
+                throw new IllegalArgumentException("Invalid refresh token");
+            }
         } catch (Exception e) {
             throw new BusinessException("refreshToken 非法或已过期");
         }
         Player player = playerRepository.findByEmail(email)
                 .orElseThrow(() -> new BusinessException("账号不存在"));
 
-        String redisRefreshToken = jwtTokenStoreService.getRefreshToken(email);
-        if (redisRefreshToken == null
-                || !redisRefreshToken.equals(refreshToken)
-                || !jwtService.isRefreshTokenValid(refreshToken, email)) {
+        PlayerLoginResponseDTO result = createTokenPair(player, sessionId);
+        if (!jwtTokenStoreService.rotateSession(email, sessionId, refreshToken,
+                result.accessToken(), result.refreshToken(), jwtService.getRefreshTokenTtl())) {
             throw new BusinessException("refreshToken 无效，请重新登录");
         }
-        return issueTokenPair(player);
+        return result;
     }
 
     //登出账号
     @Transactional
-    public void logout(Long playerId) {
+    public void logout(Long playerId, String accessToken) {
         Player player = playerRepository.findById(playerId)
                 .orElseThrow(() -> new BusinessException("账号不存在"));
 
-        jwtTokenStoreService.deleteAllTokens(player.getEmail());
+        jwtTokenStoreService.deleteSession(player.getEmail(), jwtService.extractSessionId(accessToken));
+    }
+
+    @Transactional(readOnly = true)
+    public PlayerResponseDTO currentPlayer(Long playerId) {
+        Player player = playerRepository.findById(playerId)
+                .orElseThrow(() -> new BusinessException("账号不存在"));
+        return new PlayerResponseDTO(player.getId(), player.getEmail(), player.getNickname());
     }
 
 
@@ -166,15 +178,20 @@ public class PlayerAuthService {
     }
     //发行令牌
     private PlayerLoginResponseDTO issueTokenPair(Player player) {
+        String sessionId = UUID.randomUUID().toString();
+        PlayerLoginResponseDTO result = createTokenPair(player, sessionId);
+        jwtTokenStoreService.saveSession(player.getEmail(), sessionId,
+                result.accessToken(), result.refreshToken(), jwtService.getRefreshTokenTtl());
+        return result;
+    }
+
+    private PlayerLoginResponseDTO createTokenPair(Player player, String sessionId) {
         //生成
-        String accessToken = jwtService.generateAccessToken(player.getEmail(), player.getId());
-        String refreshToken = jwtService.generateRefreshToken(player.getEmail(), player.getId());
+        String accessToken = jwtService.generateAccessToken(player.getEmail(), player.getId(), sessionId);
+        String refreshToken = jwtService.generateRefreshToken(player.getEmail(), player.getId(), sessionId);
         //解析
         Instant accessExpireAt = jwtService.extractExpiration(accessToken);
         Instant refreshExpireAt = jwtService.extractExpiration(refreshToken);
-        //存入redis
-        jwtTokenStoreService.saveAccessToken(player.getEmail(), accessToken, jwtService.getAccessTokenTtl());
-        jwtTokenStoreService.saveRefreshToken(player.getEmail(), refreshToken, jwtService.getRefreshTokenTtl());
         //返回前端
         PlayerResponseDTO playerResponseDTO = new PlayerResponseDTO(player.getId(), player.getEmail(), player.getNickname());
         return new PlayerLoginResponseDTO(playerResponseDTO, accessToken, accessExpireAt, refreshToken, refreshExpireAt);
@@ -194,8 +211,12 @@ public class PlayerAuthService {
 
     //轮询状态
     @Transactional
-    public QrLoginPollResponseDTO pollQrLogin(String qrToken) {
-        QrLoginSessionService.QrLoginSessionState state = qrLoginSessionService.getSessionState(qrToken);
+    public QrLoginPollResponseDTO pollQrLogin(String qrToken, String pollToken) {
+        QrLoginSessionService.QrLoginSessionState state = qrLoginSessionService.pollSession(qrToken, pollToken);
+
+        if (QrLoginSessionService.STATUS_CANCELLED.equals(state.status())) {
+            return emptyQrLoginPollResponse(QrLoginSessionService.STATUS_CANCELLED);
+        }
 
         if (QrLoginSessionService.STATUS_PENDING.equals(state.status())) {
             return emptyQrLoginPollResponse(QrLoginSessionService.STATUS_PENDING);
@@ -214,7 +235,6 @@ public class PlayerAuthService {
                 .orElseThrow(() -> new BusinessException("Player not found"));
         //签发token
         PlayerLoginResponseDTO loginResult = issueTokenPair(player);
-        qrLoginSessionService.deleteSession(qrToken);   //删除掉已使用的二维码
 
         //生成用户会话
         return new QrLoginPollResponseDTO(
@@ -241,6 +261,13 @@ public class PlayerAuthService {
         Player player = playerRepository.findById(playerId)
                 .orElseThrow(() -> new BusinessException("Scan失敗"));
         qrLoginSessionService.scanSession(qrToken, player.getEmail());
+    }
+
+    @Transactional(readOnly = true)
+    public void cancelQrLogin(String qrToken, Long playerId) {
+        Player player = playerRepository.findById(playerId)
+                .orElseThrow(() -> new BusinessException("账号不存在"));
+        qrLoginSessionService.cancelSession(qrToken, player.getEmail());
     }
 
 

@@ -15,4 +15,7 @@ public class QrLoginPollRequest {
 
     @NotBlank(message = "qrToken is required")
     private String qrToken;
+
+    @NotBlank(message = "pollToken is required")
+    private String pollToken;
 }

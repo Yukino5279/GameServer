@@ -9,6 +9,8 @@ import com.sbeam.gameserver.utils.RequestUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -64,10 +66,15 @@ public class PlayerAuthController {
 
 
     @PostMapping("/logout")
-    public MessageResponseDTO logout() {
+    public MessageResponseDTO logout(@RequestHeader("Authorization") String authorization) {
         Long playerId = GetPlayerIdUtils.getCurrentPlayerId();
-        playerAuthService.logout(playerId);
+        playerAuthService.logout(playerId, authorization.substring(7));
         return new MessageResponseDTO("退出登录成功，已清除该设备登录信息");
+    }
+
+    @GetMapping("/me")
+    public PlayerResponseDTO currentPlayer() {
+        return playerAuthService.currentPlayer(GetPlayerIdUtils.getCurrentPlayerId());
     }
 
     @PostMapping("/delete-account")
@@ -118,7 +125,13 @@ public class PlayerAuthController {
 
     @PostMapping("/qrcode-login/poll")
     public QrLoginPollResponseDTO pollQrLogin(@Valid @RequestBody QrLoginPollRequest request) {
-        return playerAuthService.pollQrLogin(request.getQrToken());
+        return playerAuthService.pollQrLogin(request.getQrToken(), request.getPollToken());
+    }
+
+    @PostMapping("/qrcode-login/cancel")
+    public MessageResponseDTO cancelQrLogin(@Valid @RequestBody QrLoginConfirmRequest request) {
+        playerAuthService.cancelQrLogin(request.getQrToken(), GetPlayerIdUtils.getCurrentPlayerId());
+        return new MessageResponseDTO("QR login cancelled");
     }
 
 

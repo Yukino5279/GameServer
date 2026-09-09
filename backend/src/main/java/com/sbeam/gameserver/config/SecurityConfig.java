@@ -23,6 +23,17 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 //令服务器不存任何 Session 记录
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint((request, response, exception) -> {
+                            response.setStatus(401);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"message\":\"请重新登录\"}");
+                        })
+                        .accessDeniedHandler((request, response, exception) -> {
+                            response.setStatus(403);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"message\":\"无权执行此操作\"}");
+                        }))
                 .authorizeHttpRequests(auth -> auth
                         //白名单
                         .requestMatchers(

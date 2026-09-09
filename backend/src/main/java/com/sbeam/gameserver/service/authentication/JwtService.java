@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 
 
@@ -41,16 +42,23 @@ public class JwtService {
     }
 
     //生成token，共用一个私有方法
-    public String generateAccessToken(String email,Long playerId) {
-        return generateToken(email, playerId,ACCESS_TOKEN_TYPE, accessExpirationSeconds);
+    public String generateAccessToken(String email, Long playerId, String sessionId) {
+        return generateToken(email, playerId, sessionId, ACCESS_TOKEN_TYPE, accessExpirationSeconds);
     }
-    public String generateRefreshToken(String email,Long playerId) {
-        return generateToken(email, playerId,REFRESH_TOKEN_TYPE, refreshExpirationSeconds);
+    public String generateRefreshToken(String email, Long playerId, String sessionId) {
+        return generateToken(email, playerId, sessionId, REFRESH_TOKEN_TYPE, refreshExpirationSeconds);
     }
 
     //解析token
     public String extractEmail(String token) {
         return extractAllClaims(token).getSubject();
+    }
+    public String extractSessionId(String token) {
+        String sessionId = extractAllClaims(token).get("sessionId", String.class);
+        if (sessionId == null || !sessionId.matches("[a-f0-9-]{36}")) {
+            throw new IllegalArgumentException("登录会话无效，请重新登录");
+        }
+        return sessionId;
     }
     public Instant extractExpiration(String token) {
         return extractAllClaims(token).getExpiration().toInstant();
@@ -76,11 +84,13 @@ public class JwtService {
     }
 
     //通过expirationSeconds控制是at还是rt
-    private String generateToken(String email, Long playerId ,String tokenType, long expirationSeconds) {
+    private String generateToken(String email, Long playerId, String sessionId, String tokenType, long expirationSeconds) {
         Instant now = Instant.now();
         Instant expireAt = now.plusSeconds(expirationSeconds);
 
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
+                .claim("sessionId", sessionId)
                 .subject(email)                     //谁的token
                 .claim(TOKEN_TYPE_CLAIM, tokenType) //类型
                 .claim(PLAYER_ID_CLAIM, playerId)   //增加Playid信息

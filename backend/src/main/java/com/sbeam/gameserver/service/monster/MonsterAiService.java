@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * @Description: 怪物AI战斗
+ * @Description: 怪物技能选择，通过加权随机算法
  * @ProjectName: GameServer
  * @Author: Yukino (ラ)
  * @Date: 2026/07/31 18:16
@@ -29,6 +29,7 @@ public class MonsterAiService {
             throw new BusinessException("怪物没有可用技能");
         }
 
+        //只保留权重为正数的
         int totalWeight = skills.stream()
                 .mapToInt(MonsterSkill::getWeight)
                 .filter(weight -> weight > 0)
@@ -37,6 +38,7 @@ public class MonsterAiService {
             throw new BusinessException("怪物技能权重无效");
         }
 
+        //拿一个随机数，从前往后不断减掉每个技能占据的权重区间；减到负数时，说明随机数落在当前技能的区间里。
         int randomWeight = ThreadLocalRandom.current().nextInt(totalWeight);
         for (MonsterSkill skill : skills) {
             if (skill.getWeight() > 0) {
